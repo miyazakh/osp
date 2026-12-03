@@ -83,11 +83,17 @@ install the OpenSSL headers (`libssl-dev` on Debian/Ubuntu) and run:
 ```bash
 mkdir build-qt && cd build-qt
 $QT_SRC/configure -release -opensource -confirm-license \
-    -nomake examples -nomake tests -prefix $QT_PREFIX
+    -nomake examples -nomake tests -nomake doc-snippets -no-gui \
+    -prefix $QT_PREFIX
 cmake --build . --parallel
 cmake --install .
 cd ..
 ```
+
+`-no-gui` builds only the non-GUI modules (Core, Network, ...), which is
+enough for TLS and avoids the OpenGL and X11 development packages. Leave it
+out (and `-nomake doc-snippets`) when the application needs Qt GUI or
+Widgets, and install the packages listed on the Qt page above.
 
 The configure summary must show "OpenSSL ... yes", "SSL ... yes" and
 "DTLS ... yes". Qt's OpenSSL backend stays the default, so the
@@ -103,7 +109,8 @@ git apply /path/to/osp/qt/qt6/qt-patches/0001-Allow-the-ssl-and-dtls-features-wi
 cd ..
 mkdir build-qt && cd build-qt
 $QT_SRC/configure -release -opensource -confirm-license \
-    -nomake examples -nomake tests -prefix $QT_PREFIX \
+    -nomake examples -nomake tests -nomake doc-snippets -no-gui \
+    -prefix $QT_PREFIX \
     -no-openssl -ssl -dtls
 cmake --build . --parallel
 cmake --install .
