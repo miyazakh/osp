@@ -26,6 +26,127 @@ It provides:
 Not supported: TLS 1.0/1.1, DTLS 1.0, DTLS 1.3, OCSP stapling, TLS 1.2
 renegotiation (refused), `QSslKeyingMaterial`.
 
+## Step by step (Linux)
+
+The steps below build everything from source on Linux and were tested on
+Ubuntu 24.04 (GCC 13) and Debian 13 (GCC 14). Paths are examples:
+
+```bash
+export WOLFSSL_PREFIX=$HOME/wolfssl-install   # wolfSSL install
+export QT_PREFIX=$HOME/qt-6.12.1              # Qt install
+export QT_SRC=$HOME/src/qtbase-6.12.1         # qtbase 6.12.1 source
+```
+
+Requirements: CMake 3.22 or later, Ninja, a C++17 compiler, autoconf,
+automake, libtool and git. For Qt's own requirements see
+https://doc.qt.io/qt-6/linux-building.html.
+
+### 1. Build and install wolfSSL
+
+```bash
+git clone https://github.com/wolfssl/wolfssl.git
+cd wolfssl
+./autogen.sh
+./configure --enable-alpn --enable-sni --enable-psk --enable-session-ticket \
+    --enable-sessioncerts --enable-secure-renegotiation \
+    --enable-des3 --enable-rc2 \
+    --enable-dtls --enable-dtls-mtu --enable-dtls13 \
+    --prefix=$WOLFSSL_PREFIX \
+    CFLAGS="-DWOLFSSL_ALWAYS_VERIFY_CB -DHAVE_EXT_CACHE -DWOLFSSL_ASN_ALLOW_0_SERIAL"
+make -j$(nproc)
+make install
+cd ..
+```
+
+The options are explained under "Building wolfSSL" below.
+
+### 2. Get the qtbase 6.12.1 source
+
+The plugin build needs the qtbase source of the Qt it runs with, in both
+cases of step 3:
+
+```bash
+git clone https://code.qt.io/qt/qtbase.git --branch v6.12.1 $QT_SRC
+```
+
+The archive `qtbase-everywhere-src-6.12.1.tar.xz` from download.qt.io works
+as well.
+
+### 3. Get a Qt 6.12.1 with the `ssl` feature
+
+Choose one.
+
+**3a. A Qt with OpenSSL (no Qt change).** The Qt online installer and most
+Linux distribution packages are built this way. To build it yourself,
+install the OpenSSL headers (`libssl-dev` on Debian/Ubuntu) and run:
+
+```bash
+mkdir build-qt && cd build-qt
+$QT_SRC/configure -release -opensource -confirm-license \
+    -nomake examples -nomake tests -prefix $QT_PREFIX
+cmake --build . --parallel
+cmake --install .
+cd ..
+```
+
+The configure summary must show "OpenSSL ... yes", "SSL ... yes" and
+"DTLS ... yes". Qt's OpenSSL backend stays the default, so the
+application selects wolfSSL (step 5).
+
+**3b. A Qt without OpenSSL (with the Qt patch).** Without OpenSSL, Qt
+6.12.1 turns the `ssl` feature off. Apply the patch from this directory to
+the qtbase source, then configure with `-no-openssl -ssl -dtls`:
+
+```bash
+cd $QT_SRC
+git apply /path/to/osp/qt/qt6/qt-patches/0001-Allow-the-ssl-and-dtls-features-without-a-built-in-T.patch
+cd ..
+mkdir build-qt && cd build-qt
+$QT_SRC/configure -release -opensource -confirm-license \
+    -nomake examples -nomake tests -prefix $QT_PREFIX \
+    -no-openssl -ssl -dtls
+cmake --build . --parallel
+cmake --install .
+cd ..
+```
+
+The configure summary must show "OpenSSL ... no", "SSL ... yes" and
+"DTLS ... yes". This Qt has no TLS backend of its own, so wolfSSL becomes
+the default backend.
+
+### 4. Build the plugin and install it into Qt
+
+```bash
+cmake -S /path/to/osp/qt/qt6 -B build-plugin -G Ninja \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_PREFIX_PATH="$QT_PREFIX;$WOLFSSL_PREFIX" \
+    -DQT_WOLFSSL_QTBASE_SOURCE=$QT_SRC
+cmake --build build-plugin
+cmake --install build-plugin
+ls $QT_PREFIX/plugins/tls     # libqwolfsslbackend.so is there
+```
+
+The CMake output must show "Qt: 6.12.1", "qtbase: 6.12.1", "DTLS: ON" and
+"Installs: $QT_PREFIX/plugins/tls". wolfSSL master reports its version as
+5.9.4.
+
+Make `libwolfssl.so` loadable at run time, for example with
+`export LD_LIBRARY_PATH=$WOLFSSL_PREFIX/lib` (or install wolfSSL into a
+system library directory).
+
+### 5. Use it from an application
+
+Build the application against `$QT_PREFIX` as usual. With a Qt from 3a,
+select wolfSSL before the first TLS object is created:
+
+```cpp
+QSslSocket::setActiveBackend(QStringLiteral("wolfssl"));
+qDebug() << QSslSocket::activeBackend();   /* "wolfssl" */
+```
+
+With a Qt from 3b, wolfSSL is already the active backend and the call is
+not needed (it does no harm).
+
 ## Layout
 
 | Path | Contents |
