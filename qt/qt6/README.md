@@ -62,8 +62,8 @@ The options are explained under "Building wolfSSL" below.
 
 ### 2. Get the qtbase 6.12.1 source
 
-The plugin build needs the qtbase source of the Qt it runs with, in both
-cases of step 3:
+Qt is built from this source in step 3, and the plugin build compiles a
+few files from it in step 4:
 
 ```bash
 git clone https://code.qt.io/qt/qtbase.git --branch v6.12.1 $QT_SRC
@@ -72,36 +72,11 @@ git clone https://code.qt.io/qt/qtbase.git --branch v6.12.1 $QT_SRC
 The archive `qtbase-everywhere-src-6.12.1.tar.xz` from download.qt.io works
 as well.
 
-### 3. Get a Qt 6.12.1 with the `ssl` feature
+### 3. Patch and build Qt 6.12.1 without OpenSSL
 
-Choose one.
-
-**3a. A Qt with OpenSSL (no Qt change).** The Qt online installer and most
-Linux distribution packages are built this way. To build it yourself,
-install the OpenSSL headers (`libssl-dev` on Debian/Ubuntu) and run:
-
-```bash
-mkdir build-qt && cd build-qt
-$QT_SRC/configure -release -opensource -confirm-license \
-    -nomake examples -nomake tests -nomake doc-snippets -no-gui \
-    -prefix $QT_PREFIX
-cmake --build . --parallel
-cmake --install .
-cd ..
-```
-
-`-no-gui` builds only the non-GUI modules (Core, Network, ...), which is
-enough for TLS and avoids the OpenGL and X11 development packages. Leave it
-out (and `-nomake doc-snippets`) when the application needs Qt GUI or
-Widgets, and install the packages listed on the Qt page above.
-
-The configure summary must show "OpenSSL ... yes", "SSL ... yes" and
-"DTLS ... yes". Qt's OpenSSL backend stays the default, so the
-application selects wolfSSL (step 5).
-
-**3b. A Qt without OpenSSL (with the Qt patch).** Without OpenSSL, Qt
-6.12.1 turns the `ssl` feature off. Apply the patch from this directory to
-the qtbase source, then configure with `-no-openssl -ssl -dtls`:
+Qt 6.12.1 turns the `ssl` feature off when it has no TLS backend of its
+own. Apply the patch from this directory to the qtbase source, then
+configure with `-no-openssl -ssl -dtls`:
 
 ```bash
 cd $QT_SRC
@@ -117,9 +92,16 @@ cmake --install .
 cd ..
 ```
 
+For a source archive without git, use `patch -p1 < /path/to/...patch`.
+
 The configure summary must show "OpenSSL ... no", "SSL ... yes" and
 "DTLS ... yes". This Qt has no TLS backend of its own, so wolfSSL becomes
-the default backend.
+the default backend once the plugin is installed.
+
+`-no-gui` builds only the non-GUI modules (Core, Network, ...), which is
+enough for TLS and avoids the OpenGL and X11 development packages. Leave it
+out (and `-nomake doc-snippets`) when the application needs Qt GUI or
+Widgets, and install the packages listed on the Qt page above.
 
 ### 4. Build the plugin and install it into Qt
 
@@ -143,16 +125,12 @@ system library directory).
 
 ### 5. Use it from an application
 
-Build the application against `$QT_PREFIX` as usual. With a Qt from 3a,
-select wolfSSL before the first TLS object is created:
+Build the application against `$QT_PREFIX` as usual. wolfSSL is the only
+TLS backend of this Qt, so no code change is needed:
 
 ```cpp
-QSslSocket::setActiveBackend(QStringLiteral("wolfssl"));
 qDebug() << QSslSocket::activeBackend();   /* "wolfssl" */
 ```
-
-With a Qt from 3b, wolfSSL is already the active backend and the call is
-not needed (it does no harm).
 
 ## Layout
 
@@ -161,7 +139,7 @@ not needed (it does no harm).
 | `CMakeLists.txt` | Standalone CMake project (`find_package(Qt6)`, `qt_add_plugin`) |
 | `cmake/FindWrapWolfSSL.cmake` | Finds wolfSSL (CMake package, else pkg-config) |
 | `src/wolfssl/` | The plugin sources |
-| `qt-patches/` | One optional Qt change, only for a Qt built without OpenSSL (see "Which Qt") |
+| `qt-patches/` | The Qt change that lets Qt enable `ssl` and `dtls` without OpenSSL (step 3) |
 
 The plugin also compiles a few files from `src/plugins/tls/shared` of the
 qtbase source tree: Qt's generic X.509 and key parsing (`qx509_generic`,
@@ -182,23 +160,16 @@ private API. CMake stops with an error when the Qt found is not 6.12
 ## Which Qt
 
 The plugin needs a shared Qt build with the `ssl` feature (`QSslSocket`),
-and the `dtls` feature for `QDtls`.
+and the `dtls` feature for `QDtls`. Build Qt 6.12.1 without OpenSSL and
+with `qt-patches/0001-Allow-the-ssl-and-dtls-features-without-a-built-in-T.patch`,
+configured with `-no-openssl -ssl -dtls` (step 3). Without the patch, a Qt
+built without OpenSSL has no `ssl` feature on Linux and `QSslSocket` does
+not exist. With the patch, Qt has no TLS backend of its own, and wolfSSL is
+the default backend.
 
-* **Qt built with OpenSSL headers available** (the Qt online installer,
-  Linux distribution packages, or a source build where configure found
-  OpenSSL): `ssl` and `dtls` are on. Use it as is. Its OpenSSL backend
-  stays the default; applications select wolfSSL as shown under "Using it".
-* **Qt built without OpenSSL** (`-no-openssl`, or no OpenSSL headers on the
-  build machine): on Linux, `ssl` is off and `QSslSocket` does not exist.
-  Qt 6.12.1 cannot turn `ssl` on without a built-in backend. Apply
-  `qt-patches/0001-Allow-the-ssl-and-dtls-features-without-a-built-in-T.patch`
-  to qtbase 6.12.1 and configure Qt with `-no-openssl -ssl -dtls`. Qt then
-  has no TLS backend of its own, and wolfSSL is the default backend.
-
-```bash
-cd qtbase-6.12.1
-git apply /path/to/osp/qt/qt6/qt-patches/0001-*.patch
-```
+The plugin also loads into a Qt that has its OpenSSL backend, but Qt then
+keeps OpenSSL as the default and each application must select wolfSSL (see
+"Using it").
 
 ## Building wolfSSL
 
