@@ -151,6 +151,7 @@ qDebug() << QSslSocket::activeBackend();   /* "wolfssl" */
 | Path | Contents |
 |------|----------|
 | `CMakeLists.txt` | Standalone CMake project (`find_package(Qt6)`, `qt_add_plugin`) |
+| `tests/backendcheck/` | A quick check that Qt loads the plugin ("Tests") |
 | `cmake/FindWrapWolfSSL.cmake` | Finds wolfSSL (CMake package, else pkg-config) |
 | `src/wolfssl/` | The plugin sources |
 | `qt-patches/` | `0001`: the Qt change that lets Qt enable `ssl` and `dtls` without OpenSSL (step 3). `0002`: Qt's SSL/DTLS auto-tests adjusted for the wolfSSL backend ("Tests") |
@@ -288,6 +289,25 @@ directory:
 ```bash
 export OSP_QT6=/path/to/osp/qt/qt6
 ```
+
+### Quick check: backendcheck
+
+`tests/backendcheck` is a small Qt program that checks the installed
+plugin: Qt loads the `wolfssl` backend, it reports wolfSSL's version and
+the supported protocols, and the system CA certificates load. Build it
+against the Qt of step 3, after step 4:
+
+```bash
+cmake -S $OSP_QT6/tests/backendcheck -B build-backendcheck -G Ninja \
+    -DCMAKE_PREFIX_PATH=$QT_PREFIX
+cmake --build build-backendcheck
+build-backendcheck/backendcheck
+```
+
+It prints the available and active backends, ends with `PASS` and exits
+with 0. `FAIL: wolfssl backend not loaded` means Qt did not find or could
+not load the plugin; run it again with `QT_DEBUG_PLUGINS=1` to see why. An
+optional argument is a PEM certificate file that the backend parses.
 
 ### Qt's SSL and DTLS auto-tests
 
