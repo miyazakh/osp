@@ -154,7 +154,6 @@ qDebug() << QSslSocket::activeBackend();   /* "wolfssl" */
 | `cmake/FindWrapWolfSSL.cmake` | Finds wolfSSL (CMake package, else pkg-config) |
 | `src/wolfssl/` | The plugin sources |
 | `qt-patches/` | `0001`: the Qt change that lets Qt enable `ssl` and `dtls` without OpenSSL (step 3). `0002`: Qt's SSL/DTLS auto-tests adjusted for the wolfSSL backend ("Tests") |
-| `tests/` | Interop checks against OpenSSL ("Tests") |
 
 The plugin also compiles a few files from `src/plugins/tls/shared` of the
 qtbase source tree: Qt's generic X.509 and key parsing (`qx509_generic`,
@@ -283,45 +282,12 @@ choose the backend.
 
 ## Tests
 
-Two kinds of tests are available. The paths and variables are the ones of
-"Step by step"; `OSP_QT6` is this directory:
+The paths and variables are the ones of "Step by step"; `OSP_QT6` is this
+directory:
 
 ```bash
 export OSP_QT6=/path/to/osp/qt/qt6
 ```
-
-### Interop checks against OpenSSL
-
-`tests/` has three small Qt programs that run against the Qt installed in
-step 3, with the plugin installed in step 4:
-
-* `backendcheck`: Qt loads the `wolfssl` backend, the backend reports
-  wolfSSL's version, the system CA certificates load.
-* `tlscheck`: a `QSslSocket` client and server. `tests/tls-interop.sh`
-  runs it against `openssl s_server` and `openssl s_client`: TLS 1.2/1.3,
-  RSA and ECDSA certificates, certificate errors, encrypted keys and
-  PKCS#12, ALPN, SNI, PSK, session resumption, curves, refused
-  renegotiation, large transfers.
-* `dtlscheck`: a `QDtls` client and server. `tests/dtls-interop.sh` runs
-  it against OpenSSL's DTLS 1.2: certificates and client certificates,
-  certificate errors, PSK, cookies, fragmented ClientHello,
-  retransmission, small MTUs.
-
-They need the `openssl` command and the free ports 11111 (TLS) and 11112
-(UDP, DTLS). Test certificates are generated in a temporary directory.
-
-```bash
-cmake -S $OSP_QT6/tests -B build-checks -G Ninja \
-    -DCMAKE_PREFIX_PATH=$QT_PREFIX
-cmake --build build-checks
-build-checks/backendcheck
-$OSP_QT6/tests/tls-interop.sh build-checks/tlscheck
-$OSP_QT6/tests/dtls-interop.sh build-checks/dtlscheck
-```
-
-`backendcheck` ends with `PASS`. The scripts print one `PASS` or `FAIL`
-line per check and exit with a non-zero status if a check failed.
-Expected: 53 TLS checks and 44 DTLS checks, all `PASS`.
 
 ### Qt's SSL and DTLS auto-tests
 
@@ -371,9 +337,8 @@ server available" and skips all cases, which `ctest` counts as passed.
 With the test server: `tst_qsslsocket` 633 passed / 0 failed / 82 skipped
 (OpenSSL-only cases, MD5-signed certificates and 8192-bit RSA keys).
 
-Results on Ubuntu 24.04 (GCC 13) with wolfSSL master, 2026-12-04: interop
-53/53 and 44/44, and the 15 auto-tests pass (`tst_qsslsocket` skipped
-without the test server).
+Results on Ubuntu 24.04 (GCC 13) with wolfSSL master, 2026-12-04: the 15
+auto-tests pass (`tst_qsslsocket` skipped without the test server).
 
 ## License
 
