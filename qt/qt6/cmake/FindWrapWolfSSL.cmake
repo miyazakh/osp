@@ -17,6 +17,8 @@
 #     True if the wolfSSL library is available
 # ``WrapWolfSSL_VERSION``
 #     The wolfSSL version, if known
+# ``WrapWolfSSL_LIBRARY_DIR``
+#     The directory of the wolfSSL library, if known
 #
 # and the following imported target:
 #
@@ -46,6 +48,22 @@ if(TARGET wolfssl::wolfssl)
         add_library(WrapWolfSSL::WrapWolfSSL INTERFACE IMPORTED)
         target_link_libraries(WrapWolfSSL::WrapWolfSSL
             INTERFACE wolfssl::wolfssl)
+        get_target_property(_wolfssl_configs wolfssl::wolfssl
+            IMPORTED_CONFIGURATIONS)
+        foreach(_config IN LISTS _wolfssl_configs ITEMS "")
+            if(_config)
+                set(_property IMPORTED_LOCATION_${_config})
+            else()
+                set(_property IMPORTED_LOCATION)
+            endif()
+            get_target_property(_wolfssl_location wolfssl::wolfssl
+                ${_property})
+            if(_wolfssl_location)
+                get_filename_component(WrapWolfSSL_LIBRARY_DIR
+                    "${_wolfssl_location}" DIRECTORY)
+                break()
+            endif()
+        endforeach()
     endif()
 else()
     get_cmake_property(__packages_not_found PACKAGES_NOT_FOUND)
@@ -70,6 +88,9 @@ else()
             add_library(WrapWolfSSL::WrapWolfSSL INTERFACE IMPORTED)
             target_link_libraries(WrapWolfSSL::WrapWolfSSL
                 INTERFACE PkgConfig::PC_WOLFSSL)
+            list(GET PC_WOLFSSL_LINK_LIBRARIES 0 _wolfssl_location)
+            get_filename_component(WrapWolfSSL_LIBRARY_DIR
+                "${_wolfssl_location}" DIRECTORY)
         endif()
     else()
         find_package_handle_standard_args(WrapWolfSSL

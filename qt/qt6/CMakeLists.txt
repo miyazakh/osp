@@ -229,9 +229,23 @@ target_compile_features(QTlsBackendWolfSSLPlugin PRIVATE cxx_std_17)
 target_include_directories(QTlsBackendWolfSSLPlugin PRIVATE
     "${QT_WOLFSSL_SHARED}")
 
-# Keep the path to a libwolfssl outside the system library directories.
-set_target_properties(QTlsBackendWolfSSLPlugin PROPERTIES
-    INSTALL_RPATH_USE_LINK_PATH ON)
+# Keep the run-time paths to the Qt and wolfSSL libraries the plugin was
+# built against, so that it does not pick up another libwolfssl or Qt from
+# the system library directories. INSTALL_RPATH_USE_LINK_PATH is not enough:
+# it drops directories inside this source tree.
+if(UNIX)
+    set(_qt_wolfssl_rpath "${QT6_INSTALL_PREFIX}/${QT6_INSTALL_LIBS}")
+    if(WrapWolfSSL_LIBRARY_DIR)
+        list(APPEND _qt_wolfssl_rpath "${WrapWolfSSL_LIBRARY_DIR}")
+    endif()
+    list(REMOVE_DUPLICATES _qt_wolfssl_rpath)
+    foreach(_dir IN LISTS CMAKE_PLATFORM_IMPLICIT_LINK_DIRECTORIES
+            CMAKE_CXX_IMPLICIT_LINK_DIRECTORIES)
+        list(REMOVE_ITEM _qt_wolfssl_rpath "${_dir}")
+    endforeach()
+    set_target_properties(QTlsBackendWolfSSLPlugin PROPERTIES
+        INSTALL_RPATH "${_qt_wolfssl_rpath}")
+endif()
 
 target_link_libraries(QTlsBackendWolfSSLPlugin PRIVATE
     Qt6::NetworkPrivate
@@ -259,6 +273,6 @@ install(TARGETS QTlsBackendWolfSSLPlugin
 
 message(STATUS "Qt:        ${Qt6_VERSION} (${QT6_INSTALL_PREFIX})")
 message(STATUS "qtbase:    ${_qtbase_version} (${QT_WOLFSSL_QTBASE_SOURCE})")
-message(STATUS "wolfSSL:   ${WrapWolfSSL_VERSION}")
+message(STATUS "wolfSSL:   ${WrapWolfSSL_VERSION} (${WrapWolfSSL_LIBRARY_DIR})")
 message(STATUS "DTLS:      ${QT_WOLFSSL_DTLS_ENABLED}")
 message(STATUS "Installs:  ${CMAKE_INSTALL_PREFIX}/${QT_WOLFSSL_PLUGIN_DIR}")

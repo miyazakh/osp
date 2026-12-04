@@ -115,13 +115,27 @@ cmake --install build-plugin
 ls $QT_PREFIX/plugins/tls     # libqwolfsslbackend.so is there
 ```
 
-The CMake output must show "Qt: 6.12.1", "qtbase: 6.12.1", "DTLS: ON" and
+The CMake output must show "Qt: 6.12.1", "qtbase: 6.12.1", "wolfSSL:
+5.9.4 ($WOLFSSL_PREFIX/lib)", "DTLS: ON" and
 "Installs: $QT_PREFIX/plugins/tls". wolfSSL master reports its version as
-5.9.4.
+5.9.4. If the wolfSSL path is not `$WOLFSSL_PREFIX/lib`, CMake found another
+wolfSSL (for example one in `/usr/local`); delete `build-plugin` and run
+CMake again with the right `CMAKE_PREFIX_PATH`.
 
-Make `libwolfssl.so` loadable at run time, for example with
-`export LD_LIBRARY_PATH=$WOLFSSL_PREFIX/lib` (or install wolfSSL into a
-system library directory).
+The installed plugin records the Qt and wolfSSL library directories it was
+built against (RUNPATH). Check that they resolve to `$QT_PREFIX` and
+`$WOLFSSL_PREFIX`, not to a distribution Qt or another libwolfssl:
+
+```bash
+readelf -d $QT_PREFIX/plugins/tls/libqwolfsslbackend.so | grep RUNPATH
+ldd $QT_PREFIX/plugins/tls/libqwolfsslbackend.so | grep -E 'wolfssl|Qt6'
+```
+
+The application itself must also find the Qt in `$QT_PREFIX` (build it
+with that Qt; CMake gives it a RUNPATH too). If an older libwolfssl is
+installed in a system directory and the application still loads it, set
+`export LD_LIBRARY_PATH=$WOLFSSL_PREFIX/lib:$QT_PREFIX/lib` when running
+it.
 
 ### 5. Use it from an application
 
