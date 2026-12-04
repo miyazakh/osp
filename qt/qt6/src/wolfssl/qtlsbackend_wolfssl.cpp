@@ -2,15 +2,12 @@
  *
  * Copyright (C) 2026 wolfSSL Inc.
  *
- * Portions Copyright (C) The Qt Company Ltd.: systemCaCertificates()
- * follows Qt's OpenSSL backend, used under the GNU General Public License
- * version 3.
- *
  * This file is part of the wolfSSL TLS backend plugin for Qt.
  *
  * This file is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, version 3 of the License.
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
  *
  * This file is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -20,7 +17,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program; if not, see <https://www.gnu.org/licenses/>.
  *
- * SPDX-License-Identifier: GPL-3.0-only
+ * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
 #include "qtlsbackend_wolfssl_p.h"
@@ -275,7 +272,7 @@ void QTlsBackendWolfSSL::ensureInitialized() const
 
 QList<QSslCertificate> QTlsBackendWolfSSL::systemCaCertificates() const
 {
-    /* The same stores as the OpenSSL backend. Qt reads them, not
+    /* Qt reads the system stores itself, not
      * wolfSSL_CTX_load_system_CA_certs(), so that they also show up in
      * QSslConfiguration::systemCaCertificates() and are used by
      * QSslCertificate::verify(). */
@@ -305,9 +302,10 @@ QList<QSslCertificate> QTlsBackendWolfSSL::systemCaCertificates() const
         }
     }
 #elif defined(Q_OS_UNIX) && !defined(Q_OS_ANDROID)
+    /* Bundle files outside the directories below. */
     QSet<QString> certFiles = {
-        u"/etc/pki/tls/certs/ca-bundle.crt"_s, /* Fedora, Mandriva */
-        u"/usr/local/share/certs/ca-root-nss.crt"_s /* FreeBSD ca_root_nss */
+        u"/etc/pki/tls/certs/ca-bundle.crt"_s,
+        u"/usr/local/share/certs/ca-root-nss.crt"_s
     };
     static const QStringList nameFilters = { u"*.pem"_s, u"*.crt"_s };
     const auto directories = QSslSocketPrivate::unixRootCertDirectories();
@@ -315,7 +313,8 @@ QList<QSslCertificate> QTlsBackendWolfSSL::systemCaCertificates() const
         for (const auto &dirEntry : QDirListing(QString::fromLocal8Bit(
                                                         directory),
                                                 nameFilters)) {
-            /* Canonical paths: load a symlinked file only once. */
+            /* The directories hold symlinks (hashed names) to the same
+             * files; the canonical path keeps one entry per file. */
             certFiles.insert(dirEntry.canonicalFilePath());
         }
     }

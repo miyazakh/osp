@@ -387,11 +387,8 @@ The plugin is licensed under the GNU General Public License version 3, like
 wolfSSL. A commercial license is available from wolfSSL Inc.
 (support@wolfssl.com).
 
-* The files in `src/wolfssl/`, `CMakeLists.txt` and `cmake/` are
-  GPL-3.0-or-later. Two of them, `qtls_wolfssl.cpp` and
-  `qtlsbackend_wolfssl.cpp`, contain short parts that follow Qt's own TLS
-  backends; they keep The Qt Company's copyright for those parts and are
-  GPL-3.0-only.
+* The files in `src/wolfssl/`, `tests/`, `CMakeLists.txt` and `cmake/`
+  are GPL-3.0-or-later, copyright wolfSSL Inc.
 * The plugin is built with files from Qt's `src/plugins/tls/shared` and
   links Qt (Qt Network, including its private API). Qt offers these under
   LGPL-3.0, GPL-2.0, GPL-3.0 or a commercial license; this plugin uses

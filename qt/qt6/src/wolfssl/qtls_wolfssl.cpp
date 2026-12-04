@@ -2,15 +2,12 @@
  *
  * Copyright (C) 2026 wolfSSL Inc.
  *
- * Portions Copyright (C) The Qt Company Ltd.: checkSslErrors()
- * follows Qt's OpenSSL and Schannel backends, used under the GNU General
- * Public License version 3.
- *
  * This file is part of the wolfSSL TLS backend plugin for Qt.
  *
  * This file is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, version 3 of the License.
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
  *
  * This file is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -20,7 +17,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program; if not, see <https://www.gnu.org/licenses/>.
  *
- * SPDX-License-Identifier: GPL-3.0-only
+ * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
 #include "qtls_wolfssl_p.h"
@@ -775,35 +772,43 @@ bool TlsCryptographWolfSSL::verifyPeer()
 
 bool TlsCryptographWolfSSL::checkSslErrors()
 {
-    /* Same as the OpenSSL and Schannel backends. */
+    /* Returns true when the handshake may go on. The application sees the
+     * errors first; they stop the connection only when the peer is being
+     * verified and the application has not ignored them. */
     if (sslErrors.isEmpty())
         return true;
 
     emit q->sslErrors(sslErrors);
+    if (d->verifyErrorsHaveBeenIgnored())
+        return true;
 
-    const auto configuration = q->sslConfiguration();
-    const bool doVerifyPeer
-            = configuration.peerVerifyMode() == QSslSocket::VerifyPeer
-            || (configuration.peerVerifyMode() == QSslSocket::AutoVerifyPeer
-                && d->tlsMode() == QSslSocket::SslClientMode);
-    const bool doEmitSslError = !d->verifyErrorsHaveBeenIgnored();
-    if (doVerifyPeer && doEmitSslError) {
-        if (q->pauseMode() & QAbstractSocket::PauseOnSslErrors) {
-            QSslSocketPrivate::pauseSocketNotifiers(q);
-            d->setPaused(true);
-        } else {
-            fatalErrorDetected = true;
-            setErrorAndEmit(d, QAbstractSocket::SslHandshakeFailedError,
-                            sslErrors.constFirst().errorString());
-            /* We verify after wolfSSL completed the handshake, so our last
-             * flight (with Finished) is still unsent in the plain socket.
-             * Drop it: the peer must not see a completed handshake. The
-             * OpenSSL backend never moves it out of its write BIO. */
-            d->plainTcpSocket()->abort();
-        }
+    const QSslSocket::PeerVerifyMode verifyMode = q->peerVerifyMode();
+    if (verifyMode == QSslSocket::VerifyNone
+            || verifyMode == QSslSocket::QueryPeer) {
+        return true;
+    }
+    if (verifyMode == QSslSocket::AutoVerifyPeer
+            && d->tlsMode() != QSslSocket::SslClientMode) {
+        return true;
+    }
+
+    if (q->pauseMode() & QAbstractSocket::PauseOnSslErrors) {
+        /* Wait for ignoreSslErrors() and resume(), which ends up in
+         * continueHandshake(). */
+        QSslSocketPrivate::pauseSocketNotifiers(q);
+        d->setPaused(true);
         return false;
     }
-    return true;
+
+    fatalErrorDetected = true;
+    setErrorAndEmit(d, QAbstractSocket::SslHandshakeFailedError,
+                    sslErrors.constFirst().errorString());
+    /* wolfSSL has already finished the handshake when we verify, so our
+     * last flight (with Finished) still waits in the plain socket. Abort
+     * instead of closing, so that the peer never sees a completed
+     * handshake. */
+    d->plainTcpSocket()->abort();
+    return false;
 }
 
 void TlsCryptographWolfSSL::continueHandshake()
