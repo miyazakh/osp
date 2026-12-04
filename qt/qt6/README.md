@@ -134,8 +134,10 @@ ldd $QT_PREFIX/plugins/tls/libqwolfsslbackend.so | grep -E 'wolfssl|Qt6'
 The application itself must also find the Qt in `$QT_PREFIX` (build it
 with that Qt; CMake gives it a RUNPATH too). If an older libwolfssl is
 installed in a system directory and the application still loads it, set
-`export LD_LIBRARY_PATH=$WOLFSSL_PREFIX/lib:$QT_PREFIX/lib` when running
-it.
+`LD_LIBRARY_PATH=$WOLFSSL_PREFIX/lib:$QT_PREFIX/lib` for that application
+only, for example `LD_LIBRARY_PATH=... ./myapp`. Do not export it in the
+shell: it also applies to any other Qt build run from that shell (see
+"Tests").
 
 ### 5. Use it from an application
 
@@ -341,9 +343,25 @@ cmake -S $OSP_QT6 -B ../build-plugin-dev -G Ninja \
 cmake --build ../build-plugin-dev
 cmake --install ../build-plugin-dev     # into ./plugins/tls
 
+unset LD_LIBRARY_PATH QT_PLUGIN_PATH
 ctest -R "ssl|dtls|passworddigestor|asn1element" -E ocsp \
     --output-on-failure -j1
 ```
+
+The tests must load the Qt libraries and plugins of this developer build.
+An `LD_LIBRARY_PATH` that contains `$QT_PREFIX/lib` (or another Qt), or a
+`QT_PLUGIN_PATH`, makes them load the Qt installed in step 3 or its
+plugins instead, and several tests fail; hence the `unset`. Check with:
+
+```bash
+tests/auto/network/ssl/qsslsocket/tst_qsslsocket 2>&1 | grep 'SSL library'
+ldd tests/auto/network/ssl/qsslkey/tst_qsslkey | grep Qt6
+ldd plugins/tls/libqwolfsslbackend.so | grep -E 'wolfssl|Qt6'
+```
+
+The first line must say `Using SSL library wolfSSL 5.9.4`, the Qt
+libraries must come from this build directory's `lib`, and libwolfssl from
+`$WOLFSSL_PREFIX/lib`.
 
 `$QT_SRC` already has `qt-patches/0001` from step 3; the test patch only
 touches `tests/`, so the Qt installed in step 3 is not affected. The
