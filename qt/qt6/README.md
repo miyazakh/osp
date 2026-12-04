@@ -80,7 +80,7 @@ configure with `-no-openssl -ssl -dtls`:
 
 ```bash
 cd $QT_SRC
-git apply /path/to/osp/qt/qt6/qt-patches/0001-Allow-the-ssl-and-dtls-features-without-a-built-in-T.patch
+patch -p1 < /path/to/osp/qt/qt6/qt-patches/0001-Allow-the-ssl-and-dtls-features-without-a-built-in-T.patch
 cd ..
 mkdir build-qt && cd build-qt
 $QT_SRC/configure -release -opensource -confirm-license \
@@ -92,7 +92,9 @@ cmake --install .
 cd ..
 ```
 
-For a source archive without git, use `patch -p1 < /path/to/...patch`.
+Use `patch`, not `git apply`: when the qtbase source is an archive
+unpacked inside another git checkout, `git apply` silently skips the
+patch. `patch` prints the files it changed.
 
 The configure summary must show "OpenSSL ... no", "SSL ... yes" and
 "DTLS ... yes". This Qt has no TLS backend of its own, so wolfSSL becomes
@@ -322,7 +324,8 @@ not installed. The plugin is installed into that build tree.
 
 ```bash
 cd $QT_SRC
-git apply $OSP_QT6/qt-patches/0002-Run-the-SSL-and-DTLS-auto-tests-with-the-external-wo.patch
+patch -p1 < $OSP_QT6/qt-patches/0002-Run-the-SSL-and-DTLS-auto-tests-with-the-external-wo.patch
+grep -c QT_FEATURE_wolfssl tests/auto/network/ssl/qsslsocket/tst_qsslsocket.cpp   # 2
 cd ..
 mkdir build-qt-dev && cd build-qt-dev
 $QT_SRC/configure -developer-build -opensource -confirm-license \
