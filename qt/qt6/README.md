@@ -381,20 +381,6 @@ With the test server: `tst_qsslsocket` 633 passed / 0 failed / 82 skipped
 Results on Ubuntu 24.04 (GCC 13) with wolfSSL master, 2026-12-04: the 15
 auto-tests pass (`tst_qsslsocket` skipped without the test server).
 
-## License
-
-The plugin is licensed under the GNU General Public License version 3, like
-wolfSSL. A commercial license is available from wolfSSL Inc.
-(support@wolfssl.com).
-
-* The files in `src/wolfssl/`, `tests/`, `CMakeLists.txt` and `cmake/`
-  are GPL-3.0-or-later, copyright wolfSSL Inc.
-* The plugin is built with files from Qt's `src/plugins/tls/shared` and
-  links Qt (Qt Network, including its private API). Qt offers these under
-  LGPL-3.0, GPL-2.0, GPL-3.0 or a commercial license; this plugin uses
-  them under GPL-3.0.
-* `qt-patches/` changes Qt itself and is under Qt's own license terms.
-
 ## Support
 
 support@wolfssl.com
