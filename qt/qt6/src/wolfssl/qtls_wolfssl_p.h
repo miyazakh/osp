@@ -56,9 +56,9 @@ namespace QTlsPrivate {
  *
  * wolfSSL reads and writes TLS records through the I/O callbacks (ioRecv(),
  * ioSend()), which talk to the plain QTcpSocket directly, like the Schannel
- * backend does (docs/design-io-bridge.md, chapters 2 and 3). The callbacks
- * never emit signals or close the socket: they only record what happened,
- * and transmit() reports it once the wolfSSL call has returned. */
+ * backend does. The callbacks never emit signals or close the socket: they
+ * only record what happened, and transmit() reports it once the wolfSSL call
+ * has returned. */
 class TlsCryptographWolfSSL final : public TlsCryptograph,
                                     public WolfSSLCallbacks
 {
@@ -106,7 +106,7 @@ public:
 
 private:
     /* The state is not derived from isEncrypted() alone, so that TLS 1.2
-     * renegotiation can be added later (docs/design-io-bridge.md 4, 4.2). */
+     * renegotiation can be added later. */
     enum class HandshakeState {
         Initial, /* no WOLFSSL object yet */
         InProgress, /* wolfSSL_connect()/wolfSSL_accept() not finished */
@@ -116,9 +116,9 @@ private:
         Renegotiating, /* reserved: TLS 1.2 renegotiation is refused for now */
     };
 
-    /* How the verify callback treats certificate errors
-     * (docs/design-io-bridge.md 6). Only Collect is used: Qt's
-     * handshakeMustInterruptOnError() is OpenSSL-only in QtNetwork. */
+    /* How the verify callback treats certificate errors. Only Collect is
+     * used: Qt's handshakeMustInterruptOnError() is OpenSSL-only in
+     * QtNetwork. */
     enum class VerifyMode {
         Collect, /* record the error, let the handshake continue */
         Interrupt, /* reserved: stop the handshake at the first error */

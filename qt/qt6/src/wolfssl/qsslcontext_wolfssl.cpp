@@ -146,8 +146,7 @@ PskPolicy pskPolicy(const QSslConfiguration &configuration,
          * ClientHello. With the cipher suite callback registered, it calls
          * that one there instead (once per TLS 1.3 suite) and takes a key
          * length of 0 as "no PSK"; the TLS 1.2 callback is then only called
-         * once the server has chosen a TLS 1.2 PSK suite
-         * (docs/design-io-bridge.md 11.3, 11.4). */
+         * once the server has chosen a TLS 1.2 PSK suite. */
         policy.clientTls12 = tls12Possible;
         policy.clientTls13 = tls13Possible;
 #else
@@ -238,9 +237,8 @@ unsigned int q_wolfssl_psk_server_callback(WOLFSSL *ssl, const char *identity,
                                            unsigned int maxKeyLen)
 {
     /* wolfSSL falls back to this (TLS 1.2) callback during a TLS 1.3
-     * handshake when the TLS 1.3 callback finds no key
-     * (docs/design-io-bridge.md 11.3). The application has already been
-     * asked by then. */
+     * handshake when the TLS 1.3 callback finds no key. The application has
+     * already been asked by then. */
     if (wolfSSL_GetVersion(ssl) == WOLFSSL_TLSV1_3)
         return 0;
     if (auto *tls = cryptographFromSsl(ssl))
@@ -441,9 +439,9 @@ QT_WARNING_POP
         }
     }
 
-    /* The I/O bridge (docs/design-io-bridge.md 3.1). Only the functions are
-     * set here; the per-connection context is set in createSsl()'s caller,
-     * since a QSslContext can be shared between sockets. */
+    /* The I/O bridge. Only the functions are set here; the per-connection
+     * context is set in createSsl()'s caller, since a QSslContext can be
+     * shared between sockets. */
     wolfSSL_CTX_SetIORecv(ctx, q_wolfssl_io_recv);
     wolfSSL_CTX_SetIOSend(ctx, q_wolfssl_io_send);
 
@@ -553,7 +551,7 @@ QT_WARNING_POP
     /* Peer verification. wolfSSL only verifies (and a server only requests a
      * client certificate) with WOLFSSL_VERIFY_PEER. The callback records the
      * errors and lets the handshake continue; QSslSocket's peerVerifyMode
-     * decides afterwards whether they matter (docs/design-io-bridge.md 6). */
+     * decides afterwards whether they matter. */
     if (configuration.peerVerifyMode() == QSslSocket::VerifyNone) {
         wolfSSL_CTX_set_verify(ctx, WOLFSSL_VERIFY_NONE, nullptr);
     } else {

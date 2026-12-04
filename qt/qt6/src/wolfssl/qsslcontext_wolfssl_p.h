@@ -96,7 +96,7 @@ bool isDtlsProtocol(QSsl::SslProtocol protocol);
 
 /* Which PSK callbacks are registered. Decided in one place (pskPolicy()) and
  * used both when the WOLFSSL_CTX is created and when a WOLFSSL object is set
- * up. See docs/design-io-bridge.md, chapter 11. */
+ * up. */
 struct PskPolicy
 {
     bool clientTls12 = false; /* wolfSSL_CTX_set_psk_client_callback */

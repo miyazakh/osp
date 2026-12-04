@@ -179,7 +179,7 @@ void X509CertificateWolfSSL::addValidityErrors(QList<QSslError> *errors)
 QList<QSslError> X509CertificateWolfSSL::verify(
         const QList<QSslCertificate> &chain, const QString &hostName)
 {
-    /* TLSTODO (Phase 5): add the system CA certificates, as the OpenSSL
+    /* TLSTODO: add the system CA certificates, as the OpenSSL
      * backend does when they are loaded on demand. */
     return verify(QSslConfiguration::defaultConfiguration().caCertificates(),
                   chain, hostName);

@@ -69,7 +69,7 @@ TlsCryptographWolfSSL::TlsCryptographWolfSSL() = default;
 TlsCryptographWolfSSL::~TlsCryptographWolfSSL()
 {
     /* The I/O and verify callbacks point to this object; free the WOLFSSL
-     * object first (docs/design-io-bridge.md 8). */
+     * object first. */
     destroySsl();
 }
 
@@ -224,9 +224,8 @@ bool TlsCryptographWolfSSL::initSsl()
         return false;
     }
 
-    /* Per-connection context for the I/O bridge and the verify callback
-     * (docs/design-io-bridge.md 3.1). The other callbacks find this object
-     * through wolfSSL_GetIOReadCtx(). */
+    /* Per-connection context for the I/O bridge and the verify callback.
+     * The other callbacks find this object through wolfSSL_GetIOReadCtx(). */
     WolfSSLCallbacks *callbacks = this;
     wolfSSL_SetIOReadCtx(ssl, callbacks);
     wolfSSL_SetIOWriteCtx(ssl, callbacks);
@@ -235,7 +234,7 @@ bool TlsCryptographWolfSSL::initSsl()
     const bool tls12Possible = configuration.protocol() != QSsl::TlsV1_3
             && configuration.protocol() != QSsl::TlsV1_3OrLater;
     if (tls12Possible) {
-        /* TLS 1.2 renegotiation is refused (docs/design-io-bridge.md 4.2):
+        /* TLS 1.2 renegotiation is refused:
          * announce RFC 5746 support, answer a renegotiation request with a
          * no_renegotiation alert and drop the connection in transmit(). */
 #ifdef HAVE_SECURE_RENEGOTIATION
@@ -301,9 +300,9 @@ bool TlsCryptographWolfSSL::initSsl()
 
 bool TlsCryptographWolfSSL::readThrottled() const
 {
-    /* docs/design-io-bridge.md 4.1: stop pulling records from the socket
-     * once the decrypted buffer is full, but never during a handshake and
-     * never while draining a closed connection. */
+    /* Stop pulling records from the socket once the decrypted buffer is
+     * full, but never during a handshake and never while draining a closed
+     * connection. */
     const qint64 max = d->maxReadBufferSize();
     if (handshakeState != HandshakeState::Done || drainingOnDisconnect
         || max <= 0) {
@@ -318,7 +317,7 @@ bool TlsCryptographWolfSSL::readThrottled() const
 
 int TlsCryptographWolfSSL::ioRecv(char *buf, int size)
 {
-    /* Runs inside a wolfSSL call: no signals, no closing (design 3). */
+    /* Runs inside a wolfSSL call: no signals, no closing. */
     QTcpSocket *plainSocket = d->plainTcpSocket();
     Q_ASSERT(plainSocket);
 
@@ -684,9 +683,8 @@ void TlsCryptographWolfSSL::storePeerCertificates()
 
 bool TlsCryptographWolfSSL::verifyPeer()
 {
-    /* The handshake has completed; judge the peer now (docs/design-io-bridge.md
-     * 6). Structured like the OpenSSL backend's startHandshake() after
-     * SSL_connect() succeeded. */
+    /* The handshake has completed; judge the peer now. Structured like the
+     * OpenSSL backend's startHandshake() after SSL_connect() succeeded. */
     handshakeState = HandshakeState::Verifying;
 
     const auto mode = d->tlsMode();
@@ -940,7 +938,7 @@ bool TlsCryptographWolfSSL::readDecrypted(bool *gotData)
 {
     /* Read until wolfSSL wants more data: records already pulled into
      * wolfSSL's input buffer are not visible through wolfSSL_pending(), so
-     * stopping early could stall the socket (docs/design-io-bridge.md 4). */
+     * stopping early could stall the socket. */
     if (closeNotifyReceived)
         return false; /* reported once already */
 
@@ -1027,9 +1025,9 @@ void TlsCryptographWolfSSL::handleWolfSSLError(
 
 bool TlsCryptographWolfSSL::checkRefusedRenegotiation()
 {
-    /* docs/design-io-bridge.md 4.2: wolfSSL answers a renegotiation request
-     * with a warning no_renegotiation alert and carries on; we drop the
-     * connection instead. */
+    /* wolfSSL answers a TLS 1.2 renegotiation request with a warning
+     * no_renegotiation alert and carries on; we drop the connection
+     * instead. */
     if (!ssl)
         return false;
     WOLFSSL_ALERT_HISTORY history = {};
@@ -1086,7 +1084,7 @@ void TlsCryptographWolfSSL::disconnected()
     if (ssl && !inNativeHandshake
         && (plainSocket->bytesAvailable() > 0 || hasUndecryptedData())) {
         /* Read as much as possible, this is likely our last chance. The
-         * readBufferSize limit does not apply (design 4.1). */
+         * readBufferSize limit does not apply. */
         const ScopedBool draining(drainingOnDisconnect, true);
         const qint64 tmpReadBufferMaxSize = d->maxReadBufferSize();
         d->setMaxReadBufferSize(0);
