@@ -153,7 +153,8 @@ qDebug() << QSslSocket::activeBackend();   /* "wolfssl" */
 | `CMakeLists.txt` | Standalone CMake project (`find_package(Qt6)`, `qt_add_plugin`) |
 | `cmake/FindWrapWolfSSL.cmake` | Finds wolfSSL (CMake package, else pkg-config) |
 | `src/wolfssl/` | The plugin sources |
-| `qt-patches/` | The Qt change that lets Qt enable `ssl` and `dtls` without OpenSSL (step 3) |
+| `qt-patches/` | `0001`: the Qt change that lets Qt enable `ssl` and `dtls` without OpenSSL (step 3). `0002`: Qt's SSL/DTLS auto-tests adjusted for the wolfSSL backend ("Tests") |
+| `tests/` | Interop checks against OpenSSL ("Tests") |
 
 The plugin also compiles a few files from `src/plugins/tls/shared` of the
 qtbase source tree: Qt's generic X.509 and key parsing (`qx509_generic`,
@@ -282,50 +283,97 @@ choose the backend.
 
 ## Tests
 
-Tested on Linux (Ubuntu 24.04 with GCC 13, Debian 13 on WSL2 with GCC 14)
-with wolfSSL master, 2026-12-03:
+Two kinds of tests are available. The paths and variables are the ones of
+"Step by step"; `OSP_QT6` is this directory:
 
-* Qt 6.12.1 with OpenSSL (`-release`, unpatched), plugin installed into its
-  `plugins/tls`: interoperability with `openssl s_server` / `s_client`
-  passes for TLS 1.2/1.3, PSK, session resumption, ALPN, SNI, and DTLS 1.2
-  with cookies and small MTUs (the test clients call
-  `setActiveBackend("wolfssl")`).
-* Qt 6.12.1 with `qt-patches/0001`, configured `-developer-build
-  -no-openssl -ssl -dtls`, plugin installed into its `plugins/tls`: Qt's
-  SSL and DTLS auto-tests, adjusted for the wolfSSL backend, pass
-  (`tst_qsslsocket` 633 passed / 0 failed / 82 skipped; the skips are
-  OpenSSL-only cases, MD5-signed certificates and 8192-bit RSA keys).
+```bash
+export OSP_QT6=/path/to/osp/qt/qt6
+```
 
-## Differences from the OpenSSL backend
+### Interop checks against OpenSSL
 
-* The server side of ALPN uses wolfSSL's built-in match. When no protocol
-  matches, `QSslSocket::sslConfiguration().nextProtocolNegotiationStatus()`
-  is `None` (OpenSSL: `Unsupported`).
-* TLS 1.2 renegotiation is refused; the connection is closed.
-* Certificate errors are collected during the handshake and reported after
-  it, as `sslErrors()`. `QSslConfiguration::setHandshakeMustInterruptOnError()`
-  and `setMissingCertificateIsFatal()` are not supported.
-* `QSslSocket::alertSent()`/`alertReceived()`, `ephemeralServerKey()` and
-  `QSslKeyingMaterial` are not implemented. `QSsl::MlDsa` keys are not
-  supported.
-* A certificate with `keyCertSign` but without basicConstraints `cA` is
-  rejected with `InvalidPurpose` (RFC 5280). The Netscape Cert Type
-  extension is ignored.
-* MD5-signed certificates are rejected unless wolfSSL is built with
-  `-DWOLFSSL_ALLOW_MD5_CERT_SIGS`. RSA keys larger than 4096 bits need
-  `--with-max-rsa-bits=8192`.
-* PKCS#12 files that use 2-key 3DES, RC2-128 or RC4 cannot be read
-  (wolfCrypt does not provide these).
-* Only elliptic curves with a TLS code point are listed.
-* The TLS 1.3 external PSK client is opt-in with the environment variable
-  `QT_USE_TLS_1_3_PSK`, as with the OpenSSL backend.
-* DTLS cookies always use HMAC-SHA256; the hash in
-  `QDtlsClientVerifier::GeneratorParameters` is ignored.
-* System CA certificates are read once per context. Missing root CAs are
-  not fetched from Windows Update, and CA directories are not loaded on
-  demand. Each new connection loads all system CAs into wolfSSL, which
-  takes about 50 ms on a typical PC.
-* `QSslSocket::handle()` returns the `WOLFSSL *`.
+`tests/` has three small Qt programs that run against the Qt installed in
+step 3, with the plugin installed in step 4:
+
+* `backendcheck`: Qt loads the `wolfssl` backend, the backend reports
+  wolfSSL's version, the system CA certificates load.
+* `tlscheck`: a `QSslSocket` client and server. `tests/tls-interop.sh`
+  runs it against `openssl s_server` and `openssl s_client`: TLS 1.2/1.3,
+  RSA and ECDSA certificates, certificate errors, encrypted keys and
+  PKCS#12, ALPN, SNI, PSK, session resumption, curves, refused
+  renegotiation, large transfers.
+* `dtlscheck`: a `QDtls` client and server. `tests/dtls-interop.sh` runs
+  it against OpenSSL's DTLS 1.2: certificates and client certificates,
+  certificate errors, PSK, cookies, fragmented ClientHello,
+  retransmission, small MTUs.
+
+They need the `openssl` command and the free ports 11111 (TLS) and 11112
+(UDP, DTLS). Test certificates are generated in a temporary directory.
+
+```bash
+cmake -S $OSP_QT6/tests -B build-checks -G Ninja \
+    -DCMAKE_PREFIX_PATH=$QT_PREFIX
+cmake --build build-checks
+build-checks/backendcheck
+$OSP_QT6/tests/tls-interop.sh build-checks/tlscheck
+$OSP_QT6/tests/dtls-interop.sh build-checks/dtlscheck
+```
+
+`backendcheck` ends with `PASS`. The scripts print one `PASS` or `FAIL`
+line per check and exit with a non-zero status if a check failed.
+Expected: 53 TLS checks and 44 DTLS checks, all `PASS`.
+
+### Qt's SSL and DTLS auto-tests
+
+Qt's own tests for `QSslSocket`, `QSslCertificate`, `QSslKey`, `QDtls`
+and the other TLS classes live in the qtbase source. Some expect the
+OpenSSL backend; `qt-patches/0002-Run-the-SSL-and-DTLS-auto-tests-with-the-external-wo.patch`
+adjusts them for the wolfSSL backend (test files only). Qt builds most of
+these tests only in a developer build, so use a second Qt build that is
+not installed. The plugin is installed into that build tree.
+
+```bash
+cd $QT_SRC
+git apply $OSP_QT6/qt-patches/0002-Run-the-SSL-and-DTLS-auto-tests-with-the-external-wo.patch
+cd ..
+mkdir build-qt-dev && cd build-qt-dev
+$QT_SRC/configure -developer-build -opensource -confirm-license \
+    -nomake examples -nomake doc-snippets -no-gui \
+    -no-openssl -ssl -dtls
+TESTS="tst_qsslsocket tst_qsslcertificate tst_qsslkey tst_qsslcipher
+    tst_qsslellipticcurve tst_qsslerror tst_qssldiffiehellmanparameters
+    tst_qsslserver tst_qasn1element tst_qpassworddigestor
+    tst_qsslkeyingmaterial tst_qdtls tst_qdtlscookie
+    tst_qsslsocket_onDemandCertificates_member
+    tst_qsslsocket_onDemandCertificates_static"
+cmake --build . --parallel --target Network $TESTS
+
+cmake -S $OSP_QT6 -B ../build-plugin-dev -G Ninja \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_PREFIX_PATH="$PWD;$WOLFSSL_PREFIX" \
+    -DQT_WOLFSSL_QTBASE_SOURCE=$QT_SRC
+cmake --build ../build-plugin-dev
+cmake --install ../build-plugin-dev     # into ./plugins/tls
+
+ctest -R "ssl|dtls|passworddigestor|asn1element" -E ocsp \
+    --output-on-failure -j1
+```
+
+`$QT_SRC` already has `qt-patches/0001` from step 3; the test patch only
+touches `tests/`, so the Qt installed in step 3 is not affected. The
+developer build of QtNetwork and these tests takes about 15 minutes on
+4 cores.
+
+Expected: all 15 tests pass. `tst_qsslsocket`, the largest of them, needs
+Qt's network test server (Docker containers started by the test, see
+`$QT_SRC/tests/testserver/`); without Docker it reports "No network test
+server available" and skips all cases, which `ctest` counts as passed.
+With the test server: `tst_qsslsocket` 633 passed / 0 failed / 82 skipped
+(OpenSSL-only cases, MD5-signed certificates and 8192-bit RSA keys).
+
+Results on Ubuntu 24.04 (GCC 13) with wolfSSL master, 2026-12-04: interop
+53/53 and 44/44, and the 15 auto-tests pass (`tst_qsslsocket` skipped
+without the test server).
 
 ## License
 
